@@ -6,7 +6,8 @@ import Manage from '../lib/manage';
 
 export default function Admin() {
   const [user, setUser] = useState(null), [tables, setTables] = useState([]), [sel, setSel] = useState(null);
-  const [slip, setSlip] = useState(''), [shop, setShop] = useState(null), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false);
+  const [slip, setSlip] = useState(''), [shop, setShop] = useState(null), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false), [note, setNote] = useState(null);
+  const toast = (text, bad) => { if (!text) return; setNote({ text, bad }); clearTimeout(window.__t); window.__t = setTimeout(() => setNote(null), 2500); };
   useEffect(() => {
     db.auth.getSession().then(r => setUser(r.data.session?.user || null));
     const { data } = db.auth.onAuthStateChange((e, s) => setUser(s?.user || null));
@@ -19,7 +20,7 @@ export default function Admin() {
     setShop(s.data);
   };
   useEffect(() => { if (!user) return; load(); const i = setInterval(load, 4000); return () => clearInterval(i); }, [user]);
-  const run = async q => { const { error } = await q; setMsg(error ? error.message : ''); load(); };
+  const run = async (q, ok) => { const { error } = await q; setMsg(''); toast(error ? error.message : ok, !!error); load(); return !error; };
   const login = async e => {
     e.preventDefault();
     const { error } = await db.auth.signInWithPassword({ email: e.target.email.value, password: e.target.password.value });
@@ -31,33 +32,41 @@ export default function Admin() {
   const addTable = async floor => {
     setBusy(true);
     const n = Math.max(0, ...tables.filter(t => t.name[0] === floor).map(t => +t.name.slice(1) || 0)) + 1;
-    await run(db.from('tables').insert({ name: floor + n }));
+    await run(db.from('tables').insert({ name: floor + n }), 'Table ' + floor + n + ' created');
     await load(); setBusy(false);
   };
   const table = tables.find(t => t.id === sel), o = open(table);
-  const print = text => { setSlip(text); setTimeout(() => window.print(), 200); };
+  const print = slip => {
+    setSlip(slip);
+    // wait for the logo to load, or it prints blank
+    setTimeout(() => Promise.all([...document.querySelectorAll('.print img')].map(i => i.decode().catch(() => {}))).then(() => window.print()), 200);
+  };
   const send = async () => {
     const fresh = o.items.filter(i => !i.sent);
     const k = await db.rpc('next_kot');
     if (k.error) return setMsg(k.error.message);
     print(<Kot kot={k.data} table={table.name} items={fresh} />);
-    run(db.from('items').update({ sent: true }).in('id', fresh.map(i => i.id)));
+    run(db.from('items').update({ sent: true }).in('id', fresh.map(i => i.id)), 'Sent to kitchen');
   };
   return <>
     <header><h1>Al-Baik admin</h1><Link href="/qr" style={{ color: '#fff' }}>QR codes</Link> <button onClick={() => db.auth.signOut()}>Log out</button></header>
     <main>
+      {note && <div className={'toast' + (note.bad ? ' bad' : '')}>{note.text}</div>}
       <p>{msg}</p>
-      {tables.map(t => { const [c, l] = state(open(t)); return <button key={t.id} onClick={() => setSel(t.id)}>{t.name} <span className={'tag ' + c}>{l}</span></button>; })}
-      <p>{[['G', 'ground'], ['F', 'first floor']].map(([f, l]) => <button key={f} className="go" disabled={busy} onClick={() => addTable(f)}>New {l} table</button>)}</p>
+      {[['G', 'Ground floor'], ['F', 'First floor']].map(([f, label]) => <section key={f}>
+        <h3>{label}</h3>
+        {tables.filter(t => t.name[0] === f).map(t => { const [c, l] = state(open(t)); return <button key={t.id} onClick={() => setSel(t.id)}>{t.name} <span className={'tag ' + c}>{l}</span></button>; })}
+        <button className="go" disabled={busy} onClick={() => addTable(f)}>Create new {label.toLowerCase()} table</button>
+      </section>)}
       {o && <>
         <h2>{table.name} {o.customer}</h2>
         {o.items.map(i => <div className="row" key={i.id}><span>{i.qty} × {i.name}{!i.sent && ' (new)'}</span>
-          <span>₹{i.price * i.qty} <button onClick={() => confirm('Cancel this item?') && run(db.from('items').delete().eq('id', i.id))}>Cancel</button></span></div>)}
+          <span>₹{i.price * i.qty} <button onClick={() => confirm('Cancel this item?') && run(db.from('items').delete().eq('id', i.id), 'Item cancelled')}>Cancel</button></span></div>)}
         <div className="row"><b>Total</b><b>₹{sums(o.items, shop).total}</b></div>
         <button className="go" disabled={!o.items.some(i => !i.sent)} onClick={send}>Send to kitchen</button>
         <button onClick={() => print(<Invoice shop={shop} no={o.bill_no} token={o.token} name={o.customer} table={table.name} items={o.items} />)}>Print bill</button>
-        <button onClick={() => confirm('Payment received?') && run(db.from('orders').update({ open: false, paid_at: new Date().toISOString(), amount: sums(o.items, shop).total }).eq('id', o.id))}>Paid, free table</button>
-        <button onClick={() => confirm('Cancel the whole order?') && run(db.from('orders').delete().eq('id', o.id))}>Cancel order</button>
+        <button onClick={() => confirm('Payment received?') && run(db.from('orders').update({ open: false, paid_at: new Date().toISOString(), amount: sums(o.items, shop).total }).eq('id', o.id), 'Payment saved, table is free')}>Paid, free table</button>
+        <button onClick={() => confirm('Cancel the whole order?') && run(db.from('orders').delete().eq('id', o.id), 'Order cancelled')}>Cancel order</button>
       </>}
       {shop && <Manage shop={shop} run={run} />}
       <div className="print">{slip}</div>
