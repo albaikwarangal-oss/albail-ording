@@ -10,3 +10,6 @@ button{cursor:pointer;margin:2px}button.go{background:#7d0f16;color:#fff}button:
 .bar{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:2px solid #7d0f16;padding:10px;text-align:center}
 pre{font:13px monospace}@media print{body *{visibility:hidden}.print,.print *{visibility:visible}.print{position:absolute;top:0;left:0}}
 .invoice{max-width:270px;margin:12px auto;font:12px monospace;color:#000}.line{display:flex;justify-content:space-between;gap:8px}header img{height:48px;vertical-align:middle;margin-right:8px}
+.slip{width:72mm;margin:12px auto;font:bold 14px Arial,sans-serif;color:#000;background:#fff}.slip .big{font-size:18px}.slip hr{border:0;border-top:2px solid #000}
+.slip table{width:100%;border-collapse:collapse}.slip th,.slip td{text-align:right;vertical-align:top;padding:2px}.slip th:first-child,.slip td:first-child{text-align:left}
+@media print{@page{margin:0}body{margin:0}.slip{margin:0;padding:0 2mm}}

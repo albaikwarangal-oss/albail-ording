@@ -7,7 +7,7 @@ import Invoice, { sums } from '../../lib/invoice';
 export default function Table() {
   const { token } = useRouter().query;
   const [menu, setMenu] = useState([]), [bill, setBill] = useState(null), [cart, setCart] = useState({});
-  const [pay, setPay] = useState(false), [qr, setQr] = useState(''), [msg, setMsg] = useState('');
+  const [pay, setPay] = useState(false), [qr, setQr] = useState(''), [msg, setMsg] = useState(''), [who, setWho] = useState('');
   const load = async () => {
     const { data, error } = await db.rpc('get_bill', { t: token });
     if (error) setMsg('This table link is not valid. Please ask our staff.'); else setBill(data);
@@ -20,7 +20,7 @@ export default function Table() {
   const change = (id, d) => setCart(c => ({ ...c, [id]: Math.max(0, Math.min(20, (c[id] || 0) + d)) }));
   const lines = menu.filter(m => cart[m.id]).map(m => ({ ...m, qty: cart[m.id] }));
   const order = async () => {
-    const { error } = await db.rpc('place_order', { t: token, cart: lines.map(l => ({ id: l.id, qty: l.qty })) });
+    const { error } = await db.rpc('place_order', { t: token, cart: lines.map(l => ({ id: l.id, qty: l.qty })), who });
     if (error) return setMsg('Order not sent. Please try again.');
     setCart({}); setMsg('Order received. To cancel, please ask our staff.'); load();
   };
@@ -31,9 +31,10 @@ export default function Table() {
     <header><h1><img src="/logo.png" alt="" />Al-Baik</h1>{bill.table}</header>
     <main>
       <p>{msg}</p>
+      {!bill.name && !pay && <input placeholder="Your name (optional)" maxLength={40} value={who} onChange={e => setWho(e.target.value)} />}
       {due > 0 && <button className="go" onClick={() => { setPay(!pay); setQr(''); }}>{pay ? 'Back to menu' : `Pay ₹${due}`}</button>}
       {pay ? <>
-        <Invoice shop={bill.shop} no={bill.no} table={bill.table} items={bill.items} />
+        <Invoice shop={bill.shop} no={bill.no} token={bill.token} name={bill.name} table={bill.table} items={bill.items} />
         <button onClick={async () => { const { error } = await db.rpc('ask_bill', { t: token }); setMsg(error ? 'Please call our staff.' : 'Bill requested.'); }}>Ask for bill</button>
         {bill.upi && <button className="go" onClick={payQr}>Pay by QR</button>}
         {qr && <><p>Scan to pay ₹{due}, then show our staff.</p><img src={qr} alt="Payment QR" width="220" /></>}
