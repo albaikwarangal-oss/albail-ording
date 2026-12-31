@@ -1,0 +1,11 @@
+body{margin:0;font:15px system-ui,sans-serif;color:#222;background:#fff}
+header{background:#7d0f16;color:#fff;border-bottom:5px solid #f5b800;padding:14px 18px}
+h1,h2,h3{font-family:'Arial Narrow',Impact,sans-serif;text-transform:uppercase;margin:14px 0 8px;color:#7d0f16}header h1{color:#fff;margin:0}
+main{max-width:640px;margin:auto;padding:0 16px 90px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #eadada}
+button,input{font:inherit;padding:8px 14px;border:1px solid #7d0f16;border-radius:5px;background:#fff;color:#7d0f16}
+button{cursor:pointer;margin:2px}button.go{background:#7d0f16;color:#fff}button:disabled{opacity:.4}
+.veg{color:#1f6b2c}.tag{color:#fff;border-radius:4px;padding:2px 8px;font-size:13px}
+.free{background:#1f6b2c}.new{background:#d32f2f}.cook{background:#b26a00}.bill{background:#1565c0}
+.bar{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:2px solid #7d0f16;padding:10px;text-align:center}
+pre{font:13px monospace}@media print{body *{visibility:hidden}.print,.print *{visibility:visible}.print{position:absolute;top:0;left:0}}
