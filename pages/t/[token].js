@@ -1,6 +1,7 @@
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
+import { beep } from '../../lib/beep';
 import { db, total } from '../../lib/db';
 import Invoice, { sums } from '../../lib/invoice';
 
@@ -17,6 +18,7 @@ export default function Table() {
     db.rpc('get_menu').then(r => setMenu(r.data || []));
     load(); const i = setInterval(load, 5000); return () => clearInterval(i);
   }, [token]);
+  useEffect(() => { if (bill?.ready) beep(); }, [bill?.ready]);
   const change = (id, d) => setCart(c => ({ ...c, [id]: Math.max(0, Math.min(20, (c[id] || 0) + d)) }));
   const lines = menu.filter(m => cart[m.id]).map(m => ({ ...m, qty: cart[m.id] }));
   const order = async () => {
@@ -31,13 +33,15 @@ export default function Table() {
     <header><h1><img src="/logo.png" alt="" />Al-Baik</h1>{bill.table}</header>
     <main>
       <p>{msg}</p>
+      {bill.ready && <div className="ready">Your food is ready!</div>}
       {!bill.name && !pay && <input placeholder="Your name (optional)" maxLength={40} value={who} onChange={e => setWho(e.target.value)} />}
       {due > 0 && <button className="go" onClick={() => { setPay(!pay); setQr(''); }}>{pay ? 'Back to menu' : `Pay ₹${due}`}</button>}
       {pay ? <>
         <Invoice shop={bill.shop} no={bill.no} token={bill.token} name={bill.name} table={bill.table} items={bill.items} />
         <button onClick={async () => { const { error } = await db.rpc('ask_bill', { t: token }); setMsg(error ? 'Please call our staff.' : 'Bill requested.'); }}>Ask for bill</button>
+        <button disabled={bill.claimed} onClick={async () => { const { error } = await db.rpc('claim_paid', { t: token }); setMsg(error ? 'Please tell our staff.' : 'Staff are checking your payment.'); load(); }}>I have paid</button>
         {bill.upi && <button className="go" onClick={payQr}>Pay by QR</button>}
-        {qr && <><p>Scan to pay ₹{due}, then show our staff.</p><img src={qr} alt="Payment QR" width="220" /></>}
+        {qr && <><p>Scan to pay ₹{due}, then tap I have paid.</p><img src={qr} alt="Payment QR" width="220" /></>}
       </> : [...new Set(menu.map(m => m.category))].map(c => <section key={c}>
         <h2>{c}</h2>
         {menu.filter(m => m.category === c).map(m => <div className="row" key={m.id}>

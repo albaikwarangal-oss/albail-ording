@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { db, total } from '../lib/db';
 import Invoice, { sums, Kot } from '../lib/invoice';
+import { beep } from '../lib/beep';
 import Manage from '../lib/manage';
 
 export default function Admin() {
@@ -26,9 +27,11 @@ export default function Admin() {
     const { error } = await db.auth.signInWithPassword({ email: e.target.email.value, password: e.target.password.value });
     setMsg(error ? 'Wrong email or password.' : '');
   };
+  const claims = tables.flatMap(t => t.orders.filter(o => o.open && o.paid_claim).map(() => t.name)).join(', ');
+  useEffect(() => { if (claims) beep(2); }, [claims]);
   if (!user) return <main><h2>Staff login</h2><form onSubmit={login}><input name="email" type="email" placeholder="Email" /> <input name="password" type="password" placeholder="Password" /> <button className="go">Log in</button></form><p>{msg}</p></main>;
   const open = t => t?.orders.find(o => o.open);
-  const state = o => !o ? ['free', 'Free'] : o.bill_requested ? ['bill', 'Bill asked'] : o.items.some(i => !i.sent) ? ['new', '🔔 New order'] : ['cook', 'Preparing'];
+  const state = o => !o ? ['free', 'Free'] : o.paid_claim ? ['paid', '₹ Says paid'] : o.bill_requested ? ['bill', 'Bill asked'] : o.items.some(i => !i.sent) ? ['new', '🔔 New order'] : o.ready_at ? ['free', 'Ready'] : ['cook', 'Preparing'];
   const addTable = async floor => {
     setBusy(true);
     const n = Math.max(0, ...tables.filter(t => t.name[0] === floor).map(t => +t.name.slice(1) || 0)) + 1;
@@ -51,6 +54,7 @@ export default function Admin() {
   return <>
     <header><h1>Al-Baik admin</h1><Link href="/qr" style={{ color: '#fff' }}>QR codes</Link> <button onClick={() => db.auth.signOut()}>Log out</button></header>
     <main>
+      {claims && <p className="tag paid">Payment reported: {claims}. Check your UPI app, then press Paid, free table.</p>}
       {note && <div className={'toast' + (note.bad ? ' bad' : '')}>{note.text}</div>}
       <p>{msg}</p>
       {[['G', 'Ground floor'], ['F', 'First floor']].map(([f, label]) => <section key={f}>
@@ -64,6 +68,7 @@ export default function Admin() {
           <span>₹{i.price * i.qty} <button onClick={() => confirm('Cancel this item?') && run(db.from('items').delete().eq('id', i.id), 'Item cancelled')}>Cancel</button></span></div>)}
         <div className="row"><b>Total</b><b>₹{sums(o.items, shop).total}</b></div>
         <button className="go" disabled={!o.items.some(i => !i.sent)} onClick={send}>Send to kitchen</button>
+        <button disabled={o.items.some(i => !i.sent)} onClick={() => run(db.from('orders').update({ ready_at: new Date().toISOString() }).eq('id', o.id), 'Customer notified')}>Food ready</button>
         <button onClick={() => print(<Invoice shop={shop} no={o.bill_no} token={o.token} name={o.customer} table={table.name} items={o.items} />)}>Print bill</button>
         <button onClick={() => confirm('Payment received?') && run(db.from('orders').update({ open: false, paid_at: new Date().toISOString(), amount: sums(o.items, shop).total }).eq('id', o.id), 'Payment saved, table is free')}>Paid, free table</button>
         <button onClick={() => confirm('Cancel the whole order?') && run(db.from('orders').delete().eq('id', o.id), 'Order cancelled')}>Cancel order</button>
