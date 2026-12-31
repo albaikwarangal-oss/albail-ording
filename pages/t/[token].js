@@ -2,6 +2,7 @@ import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { db, total } from '../../lib/db';
+import Invoice, { sums } from '../../lib/invoice';
 
 export default function Table() {
   const { token } = useRouter().query;
@@ -23,18 +24,16 @@ export default function Table() {
     if (error) return setMsg('Order not sent. Please try again.');
     setCart({}); setMsg('Order received. To cancel, please ask our staff.'); load();
   };
-  const due = total(bill?.items || []);
+  const due = sums(bill?.items || [], bill?.shop).total;
   const payQr = async () => setQr(await QRCode.toDataURL(`upi://pay?pa=${encodeURIComponent(bill.upi)}&pn=Al-Baik&am=${due}&cu=INR`));
   if (!bill) return <main><p>{msg || 'Loading menu'}</p></main>;
   return <>
-    <header><h1>Al-Baik</h1>{bill.table}</header>
+    <header><h1><img src="/logo.png" alt="" />Al-Baik</h1>{bill.table}</header>
     <main>
       <p>{msg}</p>
       {due > 0 && <button className="go" onClick={() => { setPay(!pay); setQr(''); }}>{pay ? 'Back to menu' : `Pay ₹${due}`}</button>}
       {pay ? <>
-        <h2>Your bill</h2>
-        {bill.items.map((i, n) => <div className="row" key={n}><span>{i.qty} × {i.name}</span><b>₹{i.price * i.qty}</b></div>)}
-        <div className="row"><b>Total</b><b>₹{due}</b></div>
+        <Invoice shop={bill.shop} no={bill.no} table={bill.table} items={bill.items} />
         <button onClick={async () => { const { error } = await db.rpc('ask_bill', { t: token }); setMsg(error ? 'Please call our staff.' : 'Bill requested.'); }}>Ask for bill</button>
         {bill.upi && <button className="go" onClick={payQr}>Pay by QR</button>}
         {qr && <><p>Scan to pay ₹{due}, then show our staff.</p><img src={qr} alt="Payment QR" width="220" /></>}
