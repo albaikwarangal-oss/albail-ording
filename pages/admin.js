@@ -5,7 +5,7 @@ import { db, total } from '../lib/db';
 export default function Admin() {
   const [user, setUser] = useState(null), [tables, setTables] = useState([]), [sel, setSel] = useState(null);
   const [slip, setSlip] = useState(''), [sales, setSales] = useState(0), [msg, setMsg] = useState('');
-  useEffect(() => {
+  useEffect(() => { 
     db.auth.getSession().then(r => setUser(r.data.session?.user || null));
     const { data } = db.auth.onAuthStateChange((e, s) => setUser(s?.user || null));
     return () => data.subscription.unsubscribe();
