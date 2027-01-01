@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { db, total } from '../lib/db';
 import Invoice, { sums, Kot } from '../lib/invoice';
 import { beep } from '../lib/beep';
+import { silentPrint } from '../lib/printer';
 import Manage from '../lib/manage';
 
 export default function Admin() {
@@ -39,17 +40,20 @@ export default function Admin() {
     await load(); setBusy(false);
   };
   const table = tables.find(t => t.id === sel), o = open(table);
-  const print = slip => {
+  const print = (slip, kind) => {
     setSlip(slip);
     // wait for the logo to load, or it prints blank
-    setTimeout(() => Promise.all([...document.querySelectorAll('.print img')].map(i => i.decode().catch(() => {}))).then(() => window.print()), 200);
+    setTimeout(() => Promise.all([...document.querySelectorAll('.print img')].map(i => i.decode().catch(() => {}))).then(async () => {
+      try { await silentPrint(kind, document.querySelector('.print').innerHTML); toast(kind === 'kitchen' ? 'Sent to kitchen' : 'Bill printed'); }
+      catch (e) { toast((e.message || 'QZ Tray not running') + '. Using print window.', true); window.print(); }
+    }), 200);
   };
   const send = async () => {
     const fresh = o.items.filter(i => !i.sent);
     const k = await db.rpc('next_kot');
     if (k.error) return setMsg(k.error.message);
-    print(<Kot kot={k.data} table={table.name} items={fresh} />);
-    run(db.from('items').update({ sent: true }).in('id', fresh.map(i => i.id)), 'Sent to kitchen');
+    print(<Kot kot={k.data} table={table.name} items={fresh} />, 'kitchen');
+    run(db.from('items').update({ sent: true }).in('id', fresh.map(i => i.id)));
   };
   return <>
     <header><h1>Al-Baik admin</h1><Link href="/qr" style={{ color: '#fff' }}>QR codes</Link> <button onClick={() => db.auth.signOut()}>Log out</button></header>
@@ -69,7 +73,7 @@ export default function Admin() {
         <div className="row"><b>Total</b><b>₹{sums(o.items, shop).total}</b></div>
         <button className="go" disabled={!o.items.some(i => !i.sent)} onClick={send}>Send to kitchen</button>
         <button disabled={o.items.some(i => !i.sent)} onClick={() => run(db.from('orders').update({ ready_at: new Date().toISOString() }).eq('id', o.id), 'Customer notified')}>Food ready</button>
-        <button onClick={() => print(<Invoice shop={shop} no={o.bill_no} token={o.token} name={o.customer} table={table.name} items={o.items} />)}>Print bill</button>
+        <button onClick={() => print(<Invoice shop={shop} no={o.bill_no} token={o.token} name={o.customer} table={table.name} items={o.items} />, 'bill')}>Print bill</button>
         <button onClick={() => confirm('Payment received?') && run(db.from('orders').update({ open: false, paid_at: new Date().toISOString(), amount: sums(o.items, shop).total }).eq('id', o.id), 'Payment saved, table is free')}>Paid, free table</button>
         <button onClick={() => confirm('Cancel the whole order?') && run(db.from('orders').delete().eq('id', o.id), 'Order cancelled')}>Cancel order</button>
       </>}

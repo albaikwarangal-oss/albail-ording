@@ -40,12 +40,13 @@ export default function Table() {
         <Invoice shop={bill.shop} no={bill.no} token={bill.token} name={bill.name} table={bill.table} items={bill.items} />
         <button onClick={async () => { const { error } = await db.rpc('ask_bill', { t: token }); setMsg(error ? 'Please call our staff.' : 'Bill requested.'); }}>Ask for bill</button>
         <button disabled={bill.claimed} onClick={async () => { const { error } = await db.rpc('claim_paid', { t: token }); setMsg(error ? 'Please tell our staff.' : 'Staff are checking your payment.'); load(); }}>I have paid</button>
+        {bill.upi && <p><a className="upi" href={`upi://pay?pa=${encodeURIComponent(bill.upi)}&pn=Al-Baik&am=${due}&cu=INR&tn=${encodeURIComponent('Table ' + bill.table)}`}>Pay with UPI app (PhonePe, GPay, Paytm)</a></p>}
         {bill.upi && <button className="go" onClick={payQr}>Pay by QR</button>}
         {qr && <><p>Scan to pay ₹{due}, then tap I have paid.</p><img src={qr} alt="Payment QR" width="220" /></>}
       </> : [...new Set(menu.map(m => m.category))].map(c => <section key={c}>
         <h2>{c}</h2>
         {menu.filter(m => m.category === c).map(m => <div className="row" key={m.id}>
-          <span className={m.veg ? 'veg' : ''}>{m.name}<br />₹{m.price}</span>
+          <span className={m.veg ? 'veg' : ''}>{m.image && <img className="food" src={m.image} alt="" />}{m.name}<br />₹{m.price}</span>
           <span>{cart[m.id] > 0 && <><button onClick={() => change(m.id, -1)}>−</button>{cart[m.id]}</>}<button className="go" onClick={() => change(m.id, 1)}>+</button></span>
         </div>)}
       </section>)}
