@@ -19,6 +19,8 @@ export default function Table() {
     load(); const i = setInterval(load, 5000); return () => clearInterval(i);
   }, [token]);
   useEffect(() => { if (bill?.ready) beep(); }, [bill?.ready]);
+  const name = useRouter().query.who;
+  useEffect(() => { if (name) setWho(String(name)); }, [name]);
   const change = (id, d) => setCart(c => ({ ...c, [id]: Math.max(0, Math.min(20, (c[id] || 0) + d)) }));
   const lines = menu.filter(m => cart[m.id]).map(m => ({ ...m, qty: cart[m.id] }));
   const order = async () => {

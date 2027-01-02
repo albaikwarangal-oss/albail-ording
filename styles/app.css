@@ -22,3 +22,4 @@ pre{font:13px monospace}@media print{body *{visibility:hidden}.print,.print *{vi
 .modal{position:fixed;inset:0;background:#0007;display:flex;align-items:center;justify-content:center;z-index:8}.modal form{background:#fff;padding:18px;border-radius:10px;display:flex;flex-direction:column;gap:10px;width:min(320px,90vw)}
 .file{display:inline-block;border:1px solid #7d0f16;border-radius:5px;padding:8px 10px;cursor:pointer;color:#7d0f16}
 .upi{display:block;background:#5f259f;color:#fff;text-align:center;padding:14px;border-radius:6px;font-weight:bold;text-decoration:none}
+.stack{display:flex;flex-direction:column;gap:10px}

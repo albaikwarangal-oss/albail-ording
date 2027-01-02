@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { db, total } from '../lib/db';
 import Invoice, { sums, Kot } from '../lib/invoice';
 import { beep } from '../lib/beep';
-import { silentPrint } from '../lib/printer';
+import { silentPrint, get as pref } from '../lib/printer';
 import Manage from '../lib/manage';
 
 export default function Admin() {
@@ -44,16 +44,18 @@ export default function Admin() {
     setSlip(slip);
     // wait for the logo to load, or it prints blank
     setTimeout(() => Promise.all([...document.querySelectorAll('.print img')].map(i => i.decode().catch(() => {}))).then(async () => {
+      if (pref('mode') !== 'qz') return window.print();
       try { await silentPrint(kind, document.querySelector('.print').innerHTML); toast(kind === 'kitchen' ? 'Sent to kitchen' : 'Bill printed'); }
       catch (e) { toast((e.message || 'QZ Tray not running') + '. Using print window.', true); window.print(); }
     }), 200);
   };
   const send = async () => {
     const fresh = o.items.filter(i => !i.sent);
+    if (pref('mode') !== 'qz') return run(db.from('items').update({ sent: true }).in('id', fresh.map(i => i.id)), 'Sent to kitchen');
     const k = await db.rpc('next_kot');
     if (k.error) return setMsg(k.error.message);
-    print(<Kot kot={k.data} table={table.name} items={fresh} />, 'kitchen');
-    run(db.from('items').update({ sent: true }).in('id', fresh.map(i => i.id)));
+    print(<Kot kot={k.data} table={table.name} items={fresh.filter(i => i.name !== 'Delivery charge')} />, 'kitchen');
+    run(db.from('items').update({ sent: true, printed: true }).in('id', fresh.map(i => i.id)));
   };
   return <>
     <header><h1>Al-Baik admin</h1><Link href="/qr" style={{ color: '#fff' }}>QR codes</Link> <button onClick={() => db.auth.signOut()}>Log out</button></header>
@@ -66,6 +68,10 @@ export default function Admin() {
         {tables.filter(t => t.name[0] === f).map(t => { const [c, l] = state(open(t)); return <button key={t.id} onClick={() => setSel(t.id)}>{t.name} <span className={'tag ' + c}>{l}</span></button>; })}
         <button className="go" disabled={busy} onClick={() => addTable(f)}>Create new {label.toLowerCase()} table</button>
       </section>)}
+      <section><h3>Online orders</h3>
+        {tables.filter(t => t.name[0] === 'O' && open(t)).map(t => { const [c, l] = state(open(t)); return <button key={t.id} onClick={() => setSel(t.id)}>{t.name} {t.mode} <span className={'tag ' + c}>{l}</span></button>; })}
+        <p><a href="/order" target="_blank">Online order link</a></p></section>
+      {o && table.mode && <p><b>{o.customer}</b> · <a href={`tel:${table.phone}`}>{table.phone}</a> · {table.mode}<br />{table.address} {table.lat && <a href={`https://www.google.com/maps?q=${table.lat},${table.lng}`} target="_blank">Open map</a>}</p>}
       {o && <>
         <h2>{table.name} {o.customer}</h2>
         {o.items.map(i => <div className="row" key={i.id}><span>{i.qty} × {i.name}{!i.sent && ' (new)'}</span>
